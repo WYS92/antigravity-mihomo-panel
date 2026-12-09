@@ -215,6 +215,25 @@ export function createPanel({
     return `已更新订阅 ${profile.name}`;
   }
 
+  async function deleteProfile(profile) {
+    if (!profile.name || profile.name.startsWith('-')) throw new Error('订阅名称无效。');
+    try {
+      await command(['delete', profile.name], 90000);
+    } catch (error) {
+      if (error.killed) throw new Error('删除订阅超时，请刷新订阅列表。');
+      throw new Error('删除订阅失败，请检查该订阅是否正在使用。');
+    }
+    const { profiles } = await readProfiles();
+    if (profiles.some(({ name }) => name === profile.name)) throw new Error('订阅仍在列表中，请在 SSH 终端检查 clashctl。');
+    const deleted = `已删除订阅 ${profile.name}`;
+    try {
+      await healthStore.remove(profile);
+    } catch {
+      return `${deleted}，测速缓存清理失败。`;
+    }
+    return deleted;
+  }
+
   async function test(profile, operation) {
     const { api, nodes: configured } = await liveState(await readSource(profile));
     const nodes = configured.filter((node) => node.loaded);
@@ -326,6 +345,12 @@ export function createPanel({
     if (args.action === 'update' || args.action === 'test') {
       const profile = requireProfile(await readProfiles(), args.profile, args.action === 'test');
       return startJob(args.action, profile.name, (operation) => args.action === 'update' ? update(profile) : test(profile, operation));
+    }
+    if (args.action === 'delete') {
+      const meta = await readProfiles();
+      const profile = requireProfile(meta, args.profile, false);
+      if (profile.name === meta.current) throw new Error('正在使用的订阅需先切换，再删除。');
+      return startJob(args.action, profile.name, () => deleteProfile(profile));
     }
     if (args.action === 'set_proxy') {
       if (typeof args.enabled !== 'boolean') throw new Error('缺少所需的代理状态。');

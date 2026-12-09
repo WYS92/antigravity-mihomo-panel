@@ -79,6 +79,15 @@
     color: var(--active); font-size: 12px;
   }
   .actions { display: flex; gap: 5px; flex-shrink: 0; }
+  .danger { color: var(--bad); }
+  dialog {
+    width: min(360px, calc(100% - 28px)); padding: 18px; border: 1px solid var(--edge);
+    border-radius: 12px; background: var(--surface); color: var(--ink);
+  }
+  dialog::backdrop { background: #11182a70; }
+  dialog h2 { margin: 0; font-size: 17px; }
+  dialog .actions { justify-content: flex-end; }
+  #delete-name { overflow-wrap: anywhere; }
   .summary { padding: 0 13px 12px; overflow-wrap: anywhere; }
   .summary strong { font-weight: 600; }
   .nodes { border-top: 1px solid var(--edge); padding: 4px 8px; }
@@ -123,6 +132,16 @@
   <div id="subscriptions" aria-label="全部订阅"></div>
   <p id="empty" class="muted" hidden>没有已下载的 clashctl 订阅。</p>
 </main>
+<dialog id="delete-dialog" aria-labelledby="delete-title" aria-describedby="delete-description">
+  <form method="dialog">
+    <h2 id="delete-title">删除订阅</h2>
+    <p id="delete-description">将从服务器移除 <strong id="delete-name"></strong> 的订阅链接和已下载配置。</p>
+    <div class="actions">
+      <button class="button" value="cancel" autofocus>取消</button>
+      <button class="button danger" value="delete">确认删除</button>
+    </div>
+  </form>
+</dialog>
 <script>
   const pending = new Map();
   let nextId = 0;
@@ -133,6 +152,7 @@
   let connected = false;
   let busy = false;
   let job;
+  let deleteTarget;
 
   const get = (id) => document.getElementById(id);
   function element(tag, className, label) {
@@ -236,6 +256,18 @@
       button.addEventListener('click', () => run(operation, { profile: profile.name }));
       actions.append(button);
     }
+    const remove = element('button', 'button danger', '删除');
+    remove.type = 'button';
+    remove.disabled = locked || profile.active;
+    remove.title = profile.active ? '请先切换到另一条订阅' : '删除这条订阅';
+    remove.addEventListener('click', () => {
+      deleteTarget = profile.name;
+      get('delete-name').textContent = profile.name;
+      const dialog = get('delete-dialog');
+      dialog.returnValue = '';
+      dialog.showModal();
+    });
+    actions.append(remove);
     header.append(toggle, actions);
 
     const members = new Set(group?.members);
@@ -305,6 +337,7 @@
     if (job?.phase === 'running') {
       const labels = {
         update: '正在更新订阅 ' + job.profile + '…',
+        delete: '正在删除订阅 ' + job.profile + '…',
         import: '正在导入订阅…',
         set_proxy: '正在切换代理状态…',
         test: '正在测试连通性…' + (job.total ? ' ' + job.done + '/' + job.total : ''),
@@ -344,6 +377,7 @@
       if (job?.phase === 'running') showJob();
       else {
         if (job?.kind === 'import' && job.phase === 'done') get('url').value = '';
+        if (job?.kind === 'delete' && job.phase === 'done') expanded.delete(job.profile);
         await load();
       }
     } catch (error) {
@@ -383,9 +417,14 @@
     if (url && !get('import-button').disabled) void run('import', { url });
   });
   get('group').addEventListener('change', (event) => { groupName = event.target.value; render(); });
+  get('delete-dialog').addEventListener('close', (event) => {
+    const profile = deleteTarget;
+    deleteTarget = undefined;
+    if (profile && event.currentTarget.returnValue === 'delete') void run('delete', { profile });
+  });
 
   rpc('ui/initialize', {
-    appInfo: { name: 'mihomo-panel', version: '1.2.0' },
+    appInfo: { name: 'mihomo-panel', version: '1.3.0' },
     appCapabilities: {},
     protocolVersion: '2026-01-26',
   }).then(() => {

@@ -33,5 +33,9 @@ export function createHealthStore(directory, installation) {
     }
   }
 
-  return { read, save };
+  function remove(profile) {
+    return rm(pathFor(profile), { force: true });
+  }
+
+  return { read, save, remove };
 }

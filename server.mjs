@@ -25,11 +25,11 @@ const tools = [
   },
   {
     name: 'panel_action',
-    description: '从面板开关代理、导入或更新订阅、测速和切换节点。',
+    description: '从面板开关代理、管理订阅、测速和切换节点。',
     inputSchema: {
       type: 'object',
       properties: {
-        action: { enum: ['read', 'set_proxy', 'import', 'update', 'test', 'select'] },
+        action: { enum: ['read', 'set_proxy', 'import', 'update', 'delete', 'test', 'select'] },
         enabled: { type: 'boolean' },
         url: { type: 'string' },
         profile: { type: 'string' },

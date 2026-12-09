@@ -37,6 +37,7 @@ case $1 in
         ;;
     on | off) clashctl "$1" >/dev/null 2>&1 ;;
     update) clashctl sub update "$2" >/dev/null 2>&1 ;;
+    delete) clashctl sub del "$2" >/dev/null 2>&1 ;;
     import) import_subscription ;;
     *) exit 2 ;;
 esac
