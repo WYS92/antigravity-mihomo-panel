@@ -1,6 +1,8 @@
 # Antigravity Mihomo 管理面板
 
-在 Antigravity App 的 SSH 窗口里管理远程 Linux 主机上的 Mihomo 和 `clashctl` 订阅。
+在 Linux 服务器上通过 SSH 使用 Mihomo，测试节点连通性、更新或删除订阅，往往要反复在终端里敲命令。节点不通时，还要查找可用节点，确认策略组，再手动切换。
+
+这个插件把订阅列表、节点和上次测速结果放进 Antigravity 的可视化面板。点开订阅就能查看节点，按需点击测速或更新，找到可用节点后点一下即可切换。
 
 ## 功能
 
