@@ -1,0 +1,7 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "mihomo-panel",
+  "displayName": "Mihomo 代理管理",
+  "version": "1.2.0",
+  "description": "在 SSH 会话中开关 Mihomo、导入或更新订阅，以及为节点测速和切换节点。"
+}

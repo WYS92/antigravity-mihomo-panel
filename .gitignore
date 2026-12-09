@@ -1,0 +1,11 @@
+/.env
+/.env.*
+/profiles.yaml
+/config.yaml
+/runtime.yaml
+/mixin.yaml
+/profiles/
+/resources/
+/data/
+/node_modules/
+*.log

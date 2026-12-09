@@ -1,0 +1,398 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mihomo 代理管理</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --ink: #192447;
+    --muted: #52617b;
+    --surface: #fff;
+    --soft: #f2f5ff;
+    --edge: #dce3f1;
+    --focus: #344bd3;
+    --active: #1d4ed8;
+    --active-bg: #eff6ff;
+    --good: #176445;
+    --bad: #a33439;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --ink: #e5ebff;
+      --muted: #aab8d6;
+      --surface: #191e2e;
+      --soft: #232c45;
+      --edge: #394460;
+      --focus: #a4adff;
+      --active: #a9caff;
+      --active-bg: #21365b;
+      --good: #82d8ad;
+      --bad: #ffa4ac;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    color: var(--ink);
+    font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans SC", sans-serif;
+  }
+  main { max-width: 740px; margin: 0 auto; padding: clamp(14px, 4vw, 32px); }
+  h1 { margin: 0; font-size: 22px; line-height: 1.2; font-weight: 650; }
+  button, select, input { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  button:disabled { opacity: .48; cursor: default; }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  [hidden] { display: none !important; }
+  .line, .subscription, .node {
+    display: flex; align-items: center; gap: 12px; justify-content: space-between;
+  }
+  .toolbar { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 5px; }
+  .button, select, input {
+    border: 1px solid var(--edge); border-radius: 8px; background: var(--surface); padding: 6px 10px;
+  }
+  .button:hover:not(:disabled), select:hover { background: var(--soft); }
+  #power[aria-pressed="false"] { background: #fff; color: #22314d; }
+  #power[aria-pressed="true"] { background: #15704f; color: #fff; border-color: #15704f; }
+  #import { display: flex; align-items: center; gap: 6px; margin-top: 14px; }
+  #url { min-width: 0; flex: 1; }
+  #url::placeholder { color: var(--muted); }
+  #message { color: var(--muted); margin: 12px 0; }
+  #message:empty { display: none; }
+  #message.error { color: var(--bad); }
+  .target { display: grid; gap: 5px; margin: 16px 0 12px; }
+  .target label, .muted { color: var(--muted); }
+  select { max-width: 100%; width: fit-content; }
+  .card { margin-top: 14px; border: 1px solid var(--edge); border-radius: 12px; background: var(--surface); }
+  .card[data-active="true"] { border-color: var(--active); }
+  .card[data-active="true"] .profile, .summary strong { color: var(--active); }
+  .subscription { padding: 10px; gap: 6px; }
+  .subscription-title {
+    flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 5px 3px;
+    text-align: left; background: transparent; border: 0; border-radius: 6px;
+  }
+  .profile, .name { overflow-wrap: anywhere; }
+  .profile { font-weight: 650; }
+  .badge {
+    flex: none; border-radius: 5px; padding: 0 5px; background: var(--active-bg);
+    color: var(--active); font-size: 12px;
+  }
+  .actions { display: flex; gap: 5px; flex-shrink: 0; }
+  .summary { padding: 0 13px 12px; overflow-wrap: anywhere; }
+  .summary strong { font-weight: 600; }
+  .nodes { border-top: 1px solid var(--edge); padding: 4px 8px; }
+  .node {
+    width: 100%; min-height: 40px; border: 0; background: none; padding: 6px;
+    border-radius: 7px; text-align: left;
+  }
+  .node:hover:not(:disabled) { background: var(--soft); }
+  .node[aria-pressed="true"] { background: var(--active-bg); }
+  .node[aria-pressed="true"] .name { color: var(--active); font-weight: 650; }
+  .node:disabled { opacity: 1; }
+  .node:disabled:not([aria-pressed="true"]) .name { color: var(--muted); }
+  .node-state { display: flex; align-items: center; gap: 6px; }
+  .status { white-space: nowrap; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .status[data-status="up"] { color: var(--good); }
+  .status[data-status="down"] { color: var(--bad); }
+  .status[data-status="up"]::before, .status[data-status="down"]::before {
+    content: ''; display: inline-block; width: 6px; height: 6px;
+    border-radius: 50%; background: currentColor; margin: 0 5px 2px 0;
+  }
+  #empty { margin: 16px 2px; }
+</style>
+</head>
+<body>
+<main>
+  <header class="line">
+    <h1>Mihomo 代理管理</h1>
+    <div class="toolbar">
+      <button id="power" class="button" type="button" aria-pressed="false" disabled>代理状态</button>
+      <button id="refresh" class="button" type="button" disabled>刷新</button>
+    </div>
+  </header>
+  <form id="import">
+    <input id="url" type="url" aria-label="订阅链接" placeholder="粘贴订阅链接" autocomplete="off" spellcheck="false" required disabled>
+    <button id="import-button" class="button" type="submit" disabled>导入</button>
+  </form>
+  <p id="message" role="status" aria-live="polite">正在连接远程服务…</p>
+  <div id="target" class="target" hidden>
+    <label for="group">切换目标策略组</label>
+    <select id="group"></select>
+  </div>
+  <div id="subscriptions" aria-label="全部订阅"></div>
+  <p id="empty" class="muted" hidden>没有已下载的 clashctl 订阅。</p>
+</main>
+<script>
+  const pending = new Map();
+  let nextId = 0;
+  let timer;
+  let snapshot;
+  const expanded = new Set();
+  let groupName = '';
+  let connected = false;
+  let busy = false;
+  let job;
+
+  const get = (id) => document.getElementById(id);
+  function element(tag, className, label) {
+    const item = document.createElement(tag);
+    if (className) item.className = className;
+    if (label) item.textContent = label;
+    return item;
+  }
+  const statusText = (node) => {
+    if (node.status === 'up') return node.delay + ' ms';
+    if (node.status === 'down') return '不可用';
+    return node.loaded ? '未测速' : '未加载';
+  };
+
+  function post(message) {
+    window.parent.postMessage({ jsonrpc: '2.0', ...message }, '*');
+  }
+
+  function rpc(method, params) {
+    return new Promise((resolve, reject) => {
+      const id = ++nextId;
+      const timeout = setTimeout(() => {
+        pending.delete(id);
+        reject(new Error('等待远程面板响应超时，请刷新重试。'));
+      }, 45000);
+      pending.set(id, { resolve, reject, timeout });
+      post({ id, method, params });
+    });
+  }
+
+  addEventListener('message', ({ source, data }) => {
+    if (source !== window.parent || data?.jsonrpc !== '2.0') return;
+    if (data.method === 'ui/resource-teardown') {
+      clearTimeout(timer);
+      post({ id: data.id, result: {} });
+      return;
+    }
+    if (data.method === 'ping' && 'id' in data) {
+      post({ id: data.id, result: {} });
+      return;
+    }
+    const request = pending.get(data.id);
+    if (!request) return;
+    pending.delete(data.id);
+    clearTimeout(request.timeout);
+    if (data.error) request.reject(new Error(data.error.message));
+    else request.resolve(data.result);
+  });
+
+  async function action(args) {
+    const result = await rpc('tools/call', { name: 'panel_action', arguments: args });
+    const data = result.structuredContent ?? JSON.parse(result.content?.[0]?.text ?? '{}');
+    if (result.isError) throw new Error(data.error || '操作失败。');
+    return data;
+  }
+
+  function message(text, error = false) {
+    get('message').textContent = text;
+    get('message').classList.toggle('error', error);
+  }
+
+  function appendNode(list, node, profile, group, members, current) {
+    const selected = current?.id === node.id;
+    const canSelect = node.loaded && members.has(node.name);
+    const item = element('button', 'node');
+    item.type = 'button';
+    item.disabled = busy || job?.phase === 'running' || selected || !canSelect;
+    item.setAttribute('aria-pressed', String(selected));
+    if (!canSelect) item.title = node.loaded ? '当前策略组无法选择此节点' : 'Mihomo 尚未加载此节点';
+    const name = element('span', 'name', node.provider ? node.name + ' · ' + node.provider : node.name);
+    const state = element('span', 'status', statusText(node));
+    state.dataset.status = node.status;
+    const indicators = element('span', 'node-state');
+    if (selected) indicators.append(element('span', 'badge', '当前使用'));
+    indicators.append(state);
+    item.append(name, indicators);
+    if (canSelect) item.addEventListener('click', () => run('select', { profile: profile.name, node: node.id, group: group.name }));
+    list.append(item);
+  }
+
+  function profileCard(profile, number, group, locked) {
+    const card = element('section', 'card');
+    card.dataset.active = String(profile.active);
+    const header = element('div', 'subscription');
+    const toggle = element('button', 'subscription-title');
+    const chevron = element('span');
+    chevron.setAttribute('aria-hidden', 'true');
+    toggle.type = 'button';
+    toggle.append(chevron, element('span', 'profile', profile.name));
+    if (profile.active) toggle.append(element('span', 'badge', '当前订阅'));
+
+    const actions = element('div', 'actions');
+    for (const [operation, label, tooltip] of [
+      ['update', '更新', '更新这条订阅'],
+      ['test', '测连通', profile.active ? '测试已加载的节点' : '启用这条订阅后才能测速'],
+    ]) {
+      const button = element('button', 'button', label);
+      button.type = 'button';
+      button.title = tooltip;
+      button.disabled = locked || (operation === 'test' && (!profile.active || !profile.nodes.some((node) => node.loaded)));
+      button.addEventListener('click', () => run(operation, { profile: profile.name }));
+      actions.append(button);
+    }
+    header.append(toggle, actions);
+
+    const members = new Set(group?.members);
+    const matches = profile.nodes.filter((node) => node.name === group?.selected && node.loaded);
+    const current = matches.length === 1 ? matches[0] : undefined;
+    const summary = element('div', 'summary muted');
+    if (profile.active) {
+      summary.append(document.createTextNode('当前节点 '), element('strong', '', group?.selected ?? '—'));
+      if (current) {
+        const status = element('span', 'status', statusText(current));
+        status.dataset.status = current.status;
+        summary.append(document.createTextNode(' · '), status);
+      }
+      summary.append(document.createTextNode(' · '));
+    }
+    summary.append(document.createTextNode(profile.error ?? profile.nodes.length + ' 个节点'));
+
+    const list = element('div', 'nodes');
+    list.id = 'nodes-' + number;
+    toggle.setAttribute('aria-controls', list.id);
+    function renderNodes() {
+      const isOpen = expanded.has(profile.name);
+      list.hidden = !isOpen;
+      toggle.setAttribute('aria-expanded', String(isOpen));
+      chevron.textContent = isOpen ? '▾' : '▸';
+      list.replaceChildren();
+      if (!isOpen) return;
+      if (!profile.nodes.length && !profile.error) list.append(element('p', 'muted', '订阅中没有已列出的节点。'));
+      if (profile.active && !profile.error && !group && profile.nodes.length) {
+        list.append(element('p', 'muted', '当前没有包含这些节点的手动策略组。'));
+      }
+      if (group && snapshot.groups.length === 1) list.append(element('p', 'muted', '策略组 ' + group.name));
+      for (const node of profile.nodes) appendNode(list, node, profile, group, members, current);
+    }
+    toggle.addEventListener('click', () => {
+      if (expanded.has(profile.name)) expanded.delete(profile.name);
+      else expanded.add(profile.name);
+      renderNodes();
+    });
+    renderNodes();
+    card.append(header, summary, list);
+    return card;
+  }
+
+  function render() {
+    const locked = busy || job?.phase === 'running';
+    get('refresh').disabled = !connected || locked;
+    const power = get('power');
+    const enabled = snapshot?.enabled;
+    power.disabled = locked || typeof enabled !== 'boolean';
+    power.setAttribute('aria-pressed', String(enabled === true));
+    power.textContent = enabled === true ? '代理已开启' : enabled === false ? '代理已关闭' : '代理状态未知';
+    get('url').disabled = !snapshot || locked;
+    get('import-button').disabled = !snapshot || locked || !get('url').value?.trim();
+    get('empty').hidden = snapshot?.profiles.length !== 0;
+    const groups = snapshot?.groups ?? [];
+    const group = groups.find((item) => item.name === groupName);
+    const target = get('group');
+    target.replaceChildren(...groups.map(({ name }) => new Option(name, name, false, name === groupName)));
+    target.disabled = locked;
+    get('target').hidden = groups.length < 2;
+    const cards = (snapshot?.profiles ?? []).map((profile, index) => profileCard(profile, index, profile.active ? group : undefined, locked));
+    get('subscriptions').replaceChildren(...cards);
+  }
+
+  function showJob() {
+    if (job?.phase === 'running') {
+      const labels = {
+        update: '正在更新订阅 ' + job.profile + '…',
+        import: '正在导入订阅…',
+        set_proxy: '正在切换代理状态…',
+        test: '正在测试连通性…' + (job.total ? ' ' + job.done + '/' + job.total : ''),
+      };
+      message(labels[job.kind]);
+      clearTimeout(timer);
+      timer = setTimeout(poll, 1000);
+    } else if (job) {
+      message(job.message, job.phase === 'failed');
+    }
+  }
+
+  async function load(announcement = '') {
+    const previous = snapshot?.current;
+    const data = await action({ action: 'read' });
+    job = data.job;
+    const compatible = data.snapshot && Object.hasOwn(data.snapshot, 'enabled');
+    const error = data.error ?? (!compatible ? '请重新连接 SSH，加载新版 Mihomo 面板。' : '');
+    if (error) {
+      snapshot = undefined;
+      message(error, true);
+    } else {
+      snapshot = data.snapshot;
+      if (previous !== snapshot?.current) groupName = '';
+      if (!snapshot?.groups.some(({ name }) => name === groupName)) groupName = snapshot?.defaultGroup ?? '';
+      if (announcement) message(announcement);
+      else if (job) showJob();
+      else message('');
+    }
+    if (error && job?.phase === 'running') showJob();
+    render();
+  }
+
+  async function poll() {
+    try {
+      ({ job } = await action({ action: 'read', progressOnly: true }));
+      if (job?.phase === 'running') showJob();
+      else {
+        if (job?.kind === 'import' && job.phase === 'done') get('url').value = '';
+        await load();
+      }
+    } catch (error) {
+      job = undefined;
+      message(error.message, true);
+      render();
+    }
+  }
+
+  async function run(operation, args = {}) {
+    busy = true;
+    render();
+    try {
+      if (operation === 'read') await load();
+      else {
+        const result = await action({ action: operation, ...args });
+        if (operation === 'select') await load(result.message);
+        else {
+          job = result.job;
+          showJob();
+        }
+      }
+    } catch (error) {
+      message(error.message, true);
+    } finally {
+      busy = false;
+      render();
+    }
+  }
+
+  get('refresh').addEventListener('click', () => run('read'));
+  get('power').addEventListener('click', () => run('set_proxy', { enabled: !snapshot.enabled }));
+  get('url').addEventListener('input', () => { get('import-button').disabled = !get('url').value.trim(); });
+  get('import').addEventListener('submit', (event) => {
+    event.preventDefault();
+    const url = get('url').value.trim();
+    if (url && !get('import-button').disabled) void run('import', { url });
+  });
+  get('group').addEventListener('change', (event) => { groupName = event.target.value; render(); });
+
+  rpc('ui/initialize', {
+    appInfo: { name: 'mihomo-panel', version: '1.2.0' },
+    appCapabilities: {},
+    protocolVersion: '2026-01-26',
+  }).then(() => {
+    post({ method: 'ui/notifications/initialized' });
+    connected = true;
+    return run('read');
+  }).catch((error) => message(error.message, true));
+</script>
+</body>
+</html>
