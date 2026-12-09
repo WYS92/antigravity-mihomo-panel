@@ -18,6 +18,22 @@
 
 ## 安装
 
+### 交给 AI 安装
+
+连接目标 Linux 服务器后，把下面这段指令粘贴到 Antigravity 的 SSH 聊天中。
+
+```text
+请在当前 SSH 连接的 Linux 服务器上安装 Mihomo 代理管理插件。
+仓库地址：https://github.com/WYS92/antigravity-mihomo-panel
+先检查当前远程账户是否有 Node.js 20+、Bash 和 clashctl。
+如果有 agy，请执行 agy plugin install https://github.com/WYS92/antigravity-mihomo-panel。
+如果没有 agy，请获取仓库内容，把包含 plugin.json 的完整目录安装到 ~/.gemini/config/plugins/mihomo-panel。
+这是私有仓库，请使用已有的 GitHub 授权。没有权限时，请提示我通过 GitHub 登录授权。
+安装完成后请核对 plugin.json，并告诉我如何在 Antigravity 左侧的 Plugins 中打开「Mihomo 代理管理」。
+```
+
+### 手动安装
+
 在运行 `clashctl` 的远程账户下，获取并解压本仓库，进入含 `plugin.json` 的目录，再运行以下命令。
 
 ```bash
