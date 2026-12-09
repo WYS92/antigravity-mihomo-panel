@@ -74,6 +74,15 @@ function selectedNode(proxies, group) {
   return name || null;
 }
 
+function proxyPorts(config) {
+  const ports = {};
+  for (const [name, key] of [['mixed', 'mixed-port'], ['http', 'port'], ['socks', 'socks-port']]) {
+    const port = Number(config?.[key]);
+    if (Number.isInteger(port) && port > 0 && port <= 65535) ports[name] = port;
+  }
+  return ports;
+}
+
 export function createPanel({
   home = process.env.CLASHCTL_HOME || join(homedir(), 'clashctl'),
   data = process.env.PLUGIN_DATA || join(process.env.XDG_STATE_HOME || join(homedir(), '.local', 'state'), 'mihomo-panel'),
@@ -112,6 +121,10 @@ export function createPanel({
     return yaml('{"current": .use, "profiles": [(.profiles // [])[] | {"name": .name, "path": .path}]}', join(resources, 'profiles.yaml'));
   }
 
+  function readRuntime() {
+    return yaml('{"address": ."external-controller", "secret": .secret, "mixed-port": ."mixed-port", "port": .port, "socks-port": ."socks-port"}', join(resources, 'runtime.yaml'));
+  }
+
   function readSource(profile) {
     if (!profile.path) throw new Error('订阅配置文件路径缺失。');
     const file = isAbsolute(profile.path) ? profile.path : join(resources, profile.path);
@@ -144,15 +157,15 @@ export function createPanel({
     return [...entries.values()];
   }
 
-  async function liveState(source, measurements) {
-    const config = await yaml('{"address": ."external-controller", "secret": .secret}', join(resources, 'runtime.yaml'));
+  async function liveState(source, measurements, runtime) {
+    const config = runtime ?? await readRuntime();
     const api = makeController(config.address, config.secret, request);
-    const [{ proxies }, { mode }, { rules }, { providers }] = await Promise.all([
+    const [{ proxies }, liveConfig, { rules }, { providers }] = await Promise.all([
       api('/proxies'), api('/configs'), api('/rules'),
       source.providers.length ? api('/providers/proxies') : { providers: {} },
     ]);
     const nodes = sourceNodes(source, proxies, providers, measurements);
-    const normalizedMode = String(mode).toLowerCase();
+    const normalizedMode = String(liveConfig.mode).toLowerCase();
     const loadedNames = new Map();
     for (const node of nodes) {
       if (node.loaded) loadedNames.set(node.name, (loadedNames.get(node.name) ?? 0) + 1);
@@ -167,29 +180,30 @@ export function createPanel({
       .filter((group) => group.members.length && (normalizedMode === 'global' || group.name !== 'GLOBAL'));
     const match = rules.findLast((rule) => String(rule.type).toLowerCase() === 'match')?.proxy;
     const defaultGroup = groups.find((group) => group.name === (normalizedMode === 'global' ? 'GLOBAL' : match)) ?? groups[0];
-    return { api, nodes, groups, defaultGroup: defaultGroup?.name ?? null };
+    return { api, nodes, groups, defaultGroup: defaultGroup?.name ?? null, ports: proxyPorts({ ...config, ...liveConfig }) };
   }
 
   async function loadDashboard() {
-    const [{ current, profiles }, enabled] = await Promise.all([
-      readProfiles(), proxyEnabled().catch(() => null),
+    const [{ current, profiles }, enabled, runtime] = await Promise.all([
+      readProfiles(), proxyEnabled().catch(() => null), readRuntime().catch(() => null),
     ]);
     let groups = [];
     let defaultGroup = null;
+    let ports = proxyPorts(runtime);
     const subscriptions = await Promise.all(profiles.map(async (profile) => {
       const row = { name: profile.name, active: profile.name === current, nodes: [] };
       try {
         const [source, measurements] = await Promise.all([readSource(profile), healthStore.read(profile)]);
         row.nodes = sourceNodes(source, {}, {}, measurements);
         if (row.active && enabled !== false) {
-          ({ nodes: row.nodes, groups, defaultGroup } = await liveState(source, measurements));
+          ({ nodes: row.nodes, groups, defaultGroup, ports } = await liveState(source, measurements, runtime));
         }
       } catch (error) {
         row.error = error.message;
       }
       return row;
     }));
-    return { current, profiles: subscriptions, groups, defaultGroup, enabled };
+    return { current, profiles: subscriptions, groups, defaultGroup, enabled, ports };
   }
 
   function requireProfile(meta, name, activeOnly) {

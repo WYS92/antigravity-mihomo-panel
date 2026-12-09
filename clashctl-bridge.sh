@@ -30,13 +30,35 @@ import_subscription() {
     printf '%s\n' "$imported"
 }
 
+update_subscription() {
+    if ! service_is_active >/dev/null 2>&1; then
+        unset http_proxy https_proxy all_proxy HTTP_PROXY HTTPS_PROXY ALL_PROXY ftp_proxy FTP_PROXY
+        export no_proxy='*' NO_PROXY='*'
+        curl() { command curl --noproxy '*' "$@"; }
+        wget() { command wget --no-proxy "$@"; }
+
+        # Keep clashctl's restart routine for a service started during the download.
+        local restart
+        restart=$(declare -f _merge_config_restart) || return 70
+        eval "_mihomo_panel_restart${restart#_merge_config_restart}"
+        _merge_config_restart() {
+            if service_is_active >/dev/null 2>&1; then
+                _mihomo_panel_restart
+            else
+                _merge_config
+            fi
+        }
+    fi
+    clashctl sub update "$1" >/dev/null 2>&1
+}
+
 case $1 in
     status)
         declare -F service_is_active >/dev/null || exit 70
         if service_is_active >/dev/null 2>&1; then printf 'on\n'; else printf 'off\n'; fi
         ;;
     on | off) clashctl "$1" >/dev/null 2>&1 ;;
-    update) clashctl sub update "$2" >/dev/null 2>&1 ;;
+    update) update_subscription "$2" ;;
     delete) clashctl sub del "$2" >/dev/null 2>&1 ;;
     import) import_subscription ;;
     *) exit 2 ;;
