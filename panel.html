@@ -7,132 +7,156 @@
 <style>
   :root {
     color-scheme: light dark;
-    --ink: #192447;
-    --muted: #52617b;
-    --surface: #fff;
-    --soft: #f2f5ff;
-    --edge: #dce3f1;
-    --focus: #344bd3;
-    --active: #1d4ed8;
-    --active-bg: #eff6ff;
-    --good: #176445;
-    --bad: #a33439;
+    --canvas: light-dark(#f3f5f8, #16191f);
+    --surface: light-dark(#fff, #20242c);
+    --soft: light-dark(#f7f8fa, #272d37);
+    --ink: light-dark(#172131, #e9edf4);
+    --muted: light-dark(#526073, #a8b4c6);
+    --edge: light-dark(#dce2eb, #3a4352);
+    --focus: light-dark(#2857c4, #9ab9fa);
+    --accent: light-dark(#2854b5, #a9c6ff);
+    --accent-bg: light-dark(#ecf3ff, #293c61);
+    --good: light-dark(#166044, #8ddabb);
+    --bad: light-dark(#a33439, #ffa4ac);
   }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --ink: #e5ebff;
-      --muted: #aab8d6;
-      --surface: #191e2e;
-      --soft: #232c45;
-      --edge: #394460;
-      --focus: #a4adff;
-      --active: #a9caff;
-      --active-bg: #21365b;
-      --good: #82d8ad;
-      --bad: #ffa4ac;
-    }
-  }
+  :root[data-theme="light"] { color-scheme: light; }
+  :root[data-theme="dark"] { color-scheme: dark; }
   * { box-sizing: border-box; }
   body {
     margin: 0;
     color: var(--ink);
-    font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans SC", sans-serif;
+    background: var(--canvas);
+    font: 14px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans SC", "Noto Sans CJK SC", sans-serif;
   }
-  main { max-width: 740px; margin: 0 auto; padding: clamp(14px, 4vw, 32px); }
-  h1 { margin: 0; font-size: 22px; line-height: 1.2; font-weight: 650; }
+  main { max-width: 830px; margin: 0 auto; padding: clamp(14px, 4vw, 34px); }
+  h1, h2, p { margin: 0; }
+  h1 { font-size: 22px; font-weight: 670; letter-spacing: -.025em; }
+  h2 { font-size: 16px; font-weight: 650; }
   button, select, input { font: inherit; color: inherit; }
   button { cursor: pointer; }
-  button:disabled { opacity: .48; cursor: default; }
+  button:disabled { opacity: .55; cursor: default; }
   :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
   [hidden] { display: none !important; }
-  .line, .subscription, .node {
-    display: flex; align-items: center; gap: 12px; justify-content: space-between;
-  }
-  .toolbar { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 5px; }
+  .line, .node { display: flex; align-items: center; gap: 12px; justify-content: space-between; }
+  .workspace-title { margin-bottom: 16px; }
   .button, select, input {
-    border: 1px solid var(--edge); border-radius: 8px; background: var(--surface); padding: 6px 10px;
+    border: 1px solid var(--edge); border-radius: 7px; background: var(--surface); padding: 6px 11px;
   }
   .button:hover:not(:disabled), select:hover { background: var(--soft); }
-  #power[aria-pressed="false"] { background: #fff; color: #22314d; }
+  .primary { background: var(--accent-bg); color: var(--accent); }
+  .primary:hover:not(:disabled) { background: color-mix(in srgb, var(--accent-bg) 84%, var(--accent)); }
+  .connection {
+    background: var(--surface); border: 1px solid var(--edge); border-radius: 12px; padding: 14px 16px;
+  }
+  .connection-label { color: var(--muted); font-size: 12px; }
+  #proxy-ports { margin-top: 2px; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  #power { white-space: nowrap; }
+  #power:before { content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: currentColor; margin: 0 6px 1px 0; }
+  #power[aria-pressed="false"] { background: #fff; color: #28354b; }
   #power[aria-pressed="true"] { background: #15704f; color: #fff; border-color: #15704f; }
-  #proxy-ports { margin: 8px 0 0; font-variant-numeric: tabular-nums; }
-  #import { display: flex; align-items: center; gap: 6px; margin-top: 14px; }
+  .library { margin-top: 23px; }
+  .library-heading { margin-bottom: 9px; }
+  #import { display: flex; align-items: center; gap: 8px; }
   #url { min-width: 0; flex: 1; }
   #url::placeholder { color: var(--muted); }
-  #message { color: var(--muted); margin: 12px 0; }
+  #message {
+    padding: 8px 11px; margin-top: 10px; border-radius: 7px;
+    background: var(--soft); color: var(--muted); overflow-wrap: anywhere;
+  }
   #message:empty { display: none; }
   #message.error { color: var(--bad); }
-  .target { display: grid; gap: 5px; margin: 16px 0 12px; }
+  .target { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
   .target label, .muted { color: var(--muted); }
   select { max-width: 100%; width: fit-content; }
-  .card { margin-top: 14px; border: 1px solid var(--edge); border-radius: 12px; background: var(--surface); }
-  .card[data-active="true"] { border-color: var(--active); }
-  .card[data-active="true"] .profile, .summary strong { color: var(--active); }
-  .subscription { padding: 10px; gap: 6px; }
+  #subscriptions { display: grid; gap: 9px; margin-top: 12px; }
+  .card { border: 1px solid var(--edge); border-radius: 10px; background: var(--surface); }
+  .card[data-active="true"] { border-inline-start: 3px solid var(--accent); }
+  .card[data-active="true"] .profile, .summary strong { color: var(--accent); }
+  .subscription {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center;
+    padding: 9px 12px 5px; gap: 7px;
+  }
   .subscription-title {
-    flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 5px 3px;
+    min-width: 0; display: flex; align-items: center; gap: 7px; padding: 5px 2px;
     text-align: left; background: transparent; border: 0; border-radius: 6px;
   }
   .profile, .name { overflow-wrap: anywhere; }
   .profile { font-weight: 650; }
   .badge {
-    flex: none; border-radius: 5px; padding: 0 5px; background: var(--active-bg);
-    color: var(--active); font-size: 12px;
+    flex: none; border-radius: 5px; padding: 0 5px; background: var(--accent-bg);
+    color: var(--accent); font-size: 12px;
   }
-  .actions { display: flex; gap: 5px; flex-shrink: 0; }
+  .actions { display: flex; gap: 5px; flex-wrap: wrap; }
+  .actions .button { padding: 4px 8px; font-size: 13px; }
   .danger { color: var(--bad); }
   dialog {
     width: min(360px, calc(100% - 28px)); padding: 18px; border: 1px solid var(--edge);
     border-radius: 12px; background: var(--surface); color: var(--ink);
   }
   dialog::backdrop { background: #11182a70; }
-  dialog h2 { margin: 0; font-size: 17px; }
+  dialog p { margin: 10px 0 14px; }
   dialog .actions { justify-content: flex-end; }
   #delete-name { overflow-wrap: anywhere; }
-  .summary { padding: 0 13px 12px; overflow-wrap: anywhere; }
-  .summary strong { font-weight: 600; }
-  .nodes { border-top: 1px solid var(--edge); padding: 4px 8px; }
+  .summary { padding: 0 14px 10px; overflow-wrap: anywhere; font-size: 13px; }
+  .summary strong { font-weight: 650; }
+  .nodes { border-top: 1px solid var(--edge); padding: 5px 8px; }
+  .nodes > p { margin: 4px 6px; font-size: 12px; }
   .node {
-    width: 100%; min-height: 40px; border: 0; background: none; padding: 6px;
+    width: 100%; min-height: 38px; border: 0; background: none; padding: 5px 7px;
     border-radius: 7px; text-align: left;
   }
   .node:hover:not(:disabled) { background: var(--soft); }
-  .node[aria-pressed="true"] { background: var(--active-bg); }
-  .node[aria-pressed="true"] .name { color: var(--active); font-weight: 650; }
+  .node[aria-pressed="true"] { background: var(--accent-bg); }
+  .node[aria-pressed="true"] .name { color: var(--accent); font-weight: 650; }
   .node:disabled { opacity: 1; }
   .node:disabled:not([aria-pressed="true"]) .name { color: var(--muted); }
   .node-state { display: flex; align-items: center; gap: 6px; }
-  .status { white-space: nowrap; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .status { white-space: nowrap; color: var(--muted); font-variant-numeric: tabular-nums; font-size: 12px; }
   .status[data-status="up"] { color: var(--good); }
   .status[data-status="down"] { color: var(--bad); }
   .status[data-status="up"]::before, .status[data-status="down"]::before {
     content: ''; display: inline-block; width: 6px; height: 6px;
     border-radius: 50%; background: currentColor; margin: 0 5px 2px 0;
   }
-  #empty { margin: 16px 2px; }
+  #empty { margin: 14px 2px; }
+  @media (max-width: 390px) {
+    h1 { font-size: 19px; }
+    .subscription { grid-template-columns: minmax(0, 1fr); }
+    .subscription .actions { padding-left: 2px; }
+    .node-state { flex-wrap: wrap; justify-content: flex-end; }
+  }
 </style>
 </head>
 <body>
 <main>
-  <header class="line">
+  <header class="line workspace-title">
     <h1>Mihomo 代理管理</h1>
-    <div class="toolbar">
-      <button id="power" class="button" type="button" aria-pressed="false" disabled>代理状态</button>
-      <button id="refresh" class="button" type="button" disabled>刷新</button>
-    </div>
+    <button id="refresh" class="button" type="button" disabled>刷新</button>
   </header>
-  <p id="proxy-ports" class="muted" hidden></p>
-  <form id="import">
-    <input id="url" type="url" aria-label="订阅链接" placeholder="粘贴订阅链接" autocomplete="off" spellcheck="false" required disabled>
-    <button id="import-button" class="button" type="submit" disabled>导入</button>
-  </form>
-  <p id="message" role="status" aria-live="polite">正在连接远程服务…</p>
-  <div id="target" class="target" hidden>
-    <label for="group">切换目标策略组</label>
-    <select id="group"></select>
-  </div>
-  <div id="subscriptions" aria-label="全部订阅"></div>
-  <p id="empty" class="muted" hidden>没有已下载的 clashctl 订阅。</p>
+  <section class="line connection" aria-label="代理服务">
+    <div>
+      <p class="connection-label">代理服务</p>
+      <p id="proxy-ports" hidden></p>
+    </div>
+    <button id="power" class="button" type="button" aria-pressed="false" disabled>代理状态</button>
+  </section>
+  <section class="library" aria-labelledby="library-title">
+    <div class="line library-heading">
+      <h2 id="library-title">订阅</h2>
+      <span id="profile-count" class="muted" hidden></span>
+    </div>
+    <form id="import">
+      <input id="url" type="url" aria-label="订阅链接" placeholder="粘贴订阅链接" autocomplete="off" spellcheck="false" required disabled>
+      <button id="import-button" class="button primary" type="submit" disabled>导入</button>
+    </form>
+    <p id="message" role="status" aria-live="polite">正在连接远程服务…</p>
+    <div id="target" class="target" hidden>
+      <label for="group">切换目标策略组</label>
+      <select id="group"></select>
+    </div>
+    <div id="subscriptions" aria-label="全部订阅"></div>
+    <p id="empty" class="muted" hidden>没有已下载的 clashctl 订阅。</p>
+  </section>
 </main>
 <dialog id="delete-dialog" aria-labelledby="delete-title" aria-describedby="delete-description">
   <form method="dialog">
@@ -173,6 +197,10 @@
     window.parent.postMessage({ jsonrpc: '2.0', ...message }, '*');
   }
 
+  function applyTheme(theme) {
+    if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
+  }
+
   function rpc(method, params) {
     return new Promise((resolve, reject) => {
       const id = ++nextId;
@@ -187,6 +215,10 @@
 
   addEventListener('message', ({ source, data }) => {
     if (source !== window.parent || data?.jsonrpc !== '2.0') return;
+    if (data.method === 'ui/notifications/host-context-changed') {
+      applyTheme(data.params?.theme);
+      return;
+    }
     if (data.method === 'ui/resource-teardown') {
       clearTimeout(timer);
       post({ id: data.id, result: {} });
@@ -338,7 +370,11 @@
     target.replaceChildren(...groups.map(({ name }) => new Option(name, name, false, name === groupName)));
     target.disabled = locked;
     get('target').hidden = groups.length < 2;
-    const cards = (snapshot?.profiles ?? []).map((profile, index) => profileCard(profile, index, profile.active ? group : undefined, locked));
+    const profiles = snapshot?.profiles ?? [];
+    const count = get('profile-count');
+    count.textContent = profiles.length + ' 条订阅';
+    count.hidden = !snapshot;
+    const cards = profiles.map((profile, index) => profileCard(profile, index, profile.active ? group : undefined, locked));
     get('subscriptions').replaceChildren(...cards);
   }
 
@@ -433,10 +469,11 @@
   });
 
   rpc('ui/initialize', {
-    appInfo: { name: 'mihomo-panel', version: '1.4.0' },
+    appInfo: { name: 'mihomo-panel', version: '1.5.0' },
     appCapabilities: {},
     protocolVersion: '2026-01-26',
-  }).then(() => {
+  }).then((host) => {
+    applyTheme(host?.hostContext?.theme);
     post({ method: 'ui/notifications/initialized' });
     connected = true;
     return run('read');
