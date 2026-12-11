@@ -279,6 +279,15 @@
     if (profile.active) toggle.append(element('span', 'badge', '当前订阅'));
 
     const actions = element('div', 'actions');
+    if (!profile.active) {
+      const use = element('button', 'button primary', '切换');
+      use.type = 'button';
+      use.disabled = locked;
+      use.title = '切换到此订阅';
+      use.setAttribute('aria-label', '切换到订阅 ' + profile.name);
+      use.addEventListener('click', () => run('use', { profile: profile.name }));
+      actions.append(use);
+    }
     for (const [operation, label, tooltip] of [
       ['update', '更新', '更新这条订阅'],
       ['test', '测连通', profile.active ? '测试已加载的节点' : '启用这条订阅后才能测速'],
@@ -382,6 +391,7 @@
     if (job?.phase === 'running') {
       const labels = {
         update: '正在更新订阅 ' + job.profile + '…',
+        use: '正在切换到订阅 ' + job.profile + '…',
         delete: '正在删除订阅 ' + job.profile + '…',
         import: '正在导入订阅…',
         set_proxy: '正在切换代理状态…',
@@ -422,6 +432,7 @@
       if (job?.phase === 'running') showJob();
       else {
         if (job?.kind === 'import' && job.phase === 'done') get('url').value = '';
+        if (job?.kind === 'use' && job.phase === 'done') expanded.add(job.profile);
         if (job?.kind === 'delete' && job.phase === 'done') expanded.delete(job.profile);
         await load();
       }
@@ -469,7 +480,7 @@
   });
 
   rpc('ui/initialize', {
-    appInfo: { name: 'mihomo-panel', version: '1.5.0' },
+    appInfo: { name: 'mihomo-panel', version: '1.6.0' },
     appCapabilities: {},
     protocolVersion: '2026-01-26',
   }).then((host) => {

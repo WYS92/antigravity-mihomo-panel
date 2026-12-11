@@ -128,7 +128,7 @@ export function createPanel({
   function readSource(profile) {
     if (!profile.path) throw new Error('订阅配置文件路径缺失。');
     const file = isAbsolute(profile.path) ? profile.path : join(resources, profile.path);
-    return yaml('{"nodes": [(.proxies // [])[] | .name], "providers": [( ."proxy-providers" // {} | to_entries)[] | {"name": .key, "nodes": [(.value.payload // [])[] | .name]}]}', file);
+    return yaml('{"nodes": [(.proxies // [])[] | .name], "providers": ((."proxy-providers" // {}) | to_entries | map({"name": .key, "nodes": [(.value.payload // [])[] | .name]}))}', file);
   }
 
   function sourceNodes(source, proxies = {}, providers = {}, measurements = new Map()) {
@@ -227,6 +227,37 @@ export function createPanel({
       throw new Error('clashctl 更新失败，请在 SSH 终端检查 clashctl sub update 的输出。');
     }
     return `已更新订阅 ${profile.name}`;
+  }
+
+  async function useProfile(profile) {
+    if (!profile.name || profile.name.startsWith('-')) throw new Error('订阅名称无效。');
+    const wasEnabled = await proxyEnabled();
+    let failure;
+    try {
+      await command(['use', profile.name], 120000);
+    } catch (error) {
+      failure = error;
+    }
+    const { current } = await readProfiles();
+    if (current !== profile.name) {
+      if (failure?.killed) throw new Error('切换订阅超时，请刷新面板确认当前订阅。');
+      throw new Error('切换订阅失败，请检查订阅文件和 clashctl 日志。');
+    }
+    if (wasEnabled) {
+      const config = await readRuntime();
+      const api = makeController(config.address, config.secret, request);
+      for (let attempt = 0; attempt < 6; attempt++) {
+        try {
+          await api('/version', { timeout: 1500 });
+          return `已切换到订阅 ${profile.name}`;
+        } catch {
+          await wait(300);
+        }
+      }
+      throw new Error(`订阅已切换到 ${profile.name}，Mihomo 暂未恢复，请检查服务日志。`);
+    }
+    if (failure) throw new Error(`订阅已切换到 ${profile.name}，请检查 clashctl 日志。`);
+    return `已切换到订阅 ${profile.name}`;
   }
 
   async function deleteProfile(profile) {
@@ -359,6 +390,13 @@ export function createPanel({
     if (args.action === 'update' || args.action === 'test') {
       const profile = requireProfile(await readProfiles(), args.profile, args.action === 'test');
       return startJob(args.action, profile.name, (operation) => args.action === 'update' ? update(profile) : test(profile, operation));
+    }
+    if (args.action === 'use') {
+      const meta = await readProfiles();
+      const profile = requireProfile(meta, args.profile, false);
+      return startJob(args.action, profile.name, () => meta.current === profile.name
+        ? Promise.resolve(`当前正在使用订阅 ${profile.name}`)
+        : useProfile(profile));
     }
     if (args.action === 'delete') {
       const meta = await readProfiles();
